@@ -1,0 +1,6 @@
+.DS_Store
+__pycache__/
+env
+mpd.v1
+todo.txt
+node_modules/

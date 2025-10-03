@@ -1,0 +1,2 @@
+dialoguekit==0.1.0
+ollama
