@@ -131,5 +131,5 @@ if __name__ == "__main__":
     # db.playlists.drop()
 
     # create_collections(db)
-    load_all_slices(db, data_dir="../mpd.v1/data", num_files=100, start_index=300)
+    load_all_slices(db, data_dir="../mpd.v1/data", num_files=300, start_index=700)
     print("MongoDB setup complete!")

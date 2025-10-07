@@ -27,6 +27,7 @@ _INTENT_HELP = Intent("HELP")
 _INTENT_ADD = Intent("ADD_TRACK")
 _INTENT_REMOVE = Intent("REMOVE_TRACK")
 _INTENT_VIEW = Intent("VIEW_PLAYLIST")
+_INTENT_VIEW_NAME = Intent("VIEW_PLAYLIST_NAME")
 _INTENT_CLEAR = Intent("CLEAR_PLAYLIST")
 _INTENT_CREATE_PLAYLIST = Intent("CREATE_PLAYLIST")
 _INTENT_SWITCH_PLAYLIST = Intent("SWITCH_PLAYLIST")
@@ -89,38 +90,60 @@ class MusicCRS(Agent):
             ]
         else:
             return f"'{title}' by {artist} is not in playlist '{self._current_playlist}'.", []
-
+    
     def view_playlist(self):
         playlist = self._playlists[self._current_playlist]
         if playlist:
             playlist_items = [f"'{title}' by {artist}" for artist, title in playlist]
             playlist_str = "<ol>\n" + "\n".join([f"<li>{item}</li>" for item in playlist_items]) + "\n</ol>"
-            return f"Playlist '{self._current_playlist}':\n{playlist_str}", [
-                DialogueAct(
-                    intent=_INTENT_VIEW,
-                    annotations=[SlotValueAnnotation("playlist", self._current_playlist)]
-                    + [SlotValueAnnotation("track", f"{artist}:{title}") for artist, title in playlist],
-                )
-            ]
+            return (
+                f"Playlist '{self._current_playlist}':\n{playlist_str}",
+                [
+                    DialogueAct(
+                        intent=_INTENT_VIEW,
+                        annotations=[SlotValueAnnotation("playlist", self._current_playlist)]
+                        + [SlotValueAnnotation("track", f"{artist}:{title}") for artist, title in playlist],
+                    )
+                ]
+            )
         else:
-            return f"Playlist '{self._current_playlist}' is empty.", []
+            # Return an empty DialogueAct list even if no tracks
+            return (
+                f"Playlist '{self._current_playlist}' is empty.",
+                [
+                    DialogueAct(
+                        intent=_INTENT_VIEW,
+                        annotations=[SlotValueAnnotation("playlist", self._current_playlist)]
+                    )
+                ]
+            )
+
 
     def view_playlist_by_name(self, name: str):
         if name not in self._playlists:
             return f"Playlist '{name}' does not exist.", []
         playlist = self._playlists[name]
+        print(playlist)
         if playlist:
             playlist_items = [f"'{title}' by {artist}" for artist, title in playlist]
             playlist_str = "<ol>\n" + "\n".join([f"<li>{item}</li>" for item in playlist_items]) + "\n</ol>"
             return f"Playlist '{name}':\n{playlist_str}", [
                 DialogueAct(
-                    intent=_INTENT_VIEW,
+                    intent=_INTENT_VIEW_NAME,
                     annotations=[SlotValueAnnotation("playlist", name)]
                     + [SlotValueAnnotation("track", f"{artist}:{title}") for artist, title in playlist],
                 )
             ]
         else:
-            return f"Playlist '{name}' is empty.", []
+            return (
+                f"Playlist '{name}' is empty.",
+                [
+                    DialogueAct(
+                        intent=_INTENT_VIEW,
+                        annotations=[SlotValueAnnotation("playlist", name)]
+                    )
+                ]
+            )
 
     def clear_playlist(self):
         self._playlists[self._current_playlist].clear()
@@ -147,26 +170,44 @@ class MusicCRS(Agent):
             DialogueAct(intent=_INTENT_SWITCH_PLAYLIST, annotations=[SlotValueAnnotation("playlist", name)])
         ]
 
+        
     def delete_playlist(self, name: str):
         if name not in self._playlists:
             return f"Playlist '{name}' does not exist.", []
         if name == "default":
             return "Cannot delete the default playlist.", []
+
+        # Delete the playlist
         del self._playlists[name]
-        if self._current_playlist == name:
-            self._current_playlist = "default"
-        return f"Deleted playlist '{name}'.", [
+
+        dialogue_acts = [
             DialogueAct(
                 intent=_INTENT_DELETE_PLAYLIST,
                 annotations=[SlotValueAnnotation("playlist", name)]
             )
         ]
 
+        # If we deleted the current playlist, switch to default
+        if self._current_playlist == name:
+            self._current_playlist = "default"
+            dialogue_acts.append(
+                DialogueAct(
+                    intent=_INTENT_SWITCH_PLAYLIST,
+                    annotations=[SlotValueAnnotation("playlist", "default")]
+                )
+            )
+        msg = f"Deleted playlist '{name}'.\n"
+        return msg, dialogue_acts
+
+
     def list_playlists(self):
         names = sorted(self._playlists.keys())
         html = "<ul>\n" + "\n".join([f"<li>{n}</li>" for n in names]) + "\n</ul>"
         return f"Playlists (current: '{self._current_playlist}'):\n{html}", [
-            DialogueAct(intent=_INTENT_LIST_PLAYLISTS)
+            DialogueAct(
+                intent=_INTENT_LIST_PLAYLISTS,
+                annotations=[SlotValueAnnotation("playlist", n) for n in names]
+            )
         ]
 
     # --- Dialogue Flow ---

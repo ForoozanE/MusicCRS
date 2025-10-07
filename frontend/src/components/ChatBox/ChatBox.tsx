@@ -1,5 +1,4 @@
 import "./ChatBox.css";
-
 import React, {
   useState,
   useEffect,
@@ -20,10 +19,24 @@ import {
 import { AgentChatMessage, UserChatMessage } from "../ChatMessage";
 import { ChatMessage } from "../../types";
 import { ConfigContext } from "../../contexts/ConfigContext";
-import PlaylistPanel from "../Playlist/PlaylistPanel";
-import PlaylistGallery from "../Playlist/PlaylistGallery";
 
-export default function ChatBox() {
+export default function ChatBox({
+  playlistItems,
+  setPlaylistItems,
+  playlistName,
+  setPlaylistName,
+  playlists,
+  setPlaylists,
+}: {
+  playlistItems: { artist: string; title: string }[];
+  setPlaylistItems: React.Dispatch<
+    React.SetStateAction<{ artist: string; title: string }[]>
+  >;
+  playlistName: string;
+  setPlaylistName: React.Dispatch<React.SetStateAction<string>>;
+  playlists: string[];
+  setPlaylists: React.Dispatch<React.SetStateAction<string[]>>;
+}) {
   const { config } = useContext(ConfigContext);
   const { user } = useContext(UserContext);
   const {
@@ -37,17 +50,11 @@ export default function ChatBox() {
   const [chatMessages, setChatMessages] = useState<JSX.Element[]>([]);
   const [chatButtons, setChatButtons] = useState<JSX.Element[]>([]);
   const [inputValue, setInputValue] = useState<string>("");
-  const [playlistItems, setPlaylistItems] = useState<{ artist: string; title: string }[]>([]);
-  const [playlistName, setPlaylistName] = useState<string>("default");
-  const [playlists, setPlaylists] = useState<string[]>([]);
   const chatMessagesRef = useRef(chatMessages);
   const inputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     startConversation();
-    // Load initial playlist state and list of playlists
-    sendMessage({ message: "/view_playlist" });
-    sendMessage({ message: "/list_playlists" });
   }, [startConversation]);
 
   const updateMessages = (message: JSX.Element) => {
@@ -86,56 +93,119 @@ export default function ChatBox() {
 
   const handelMessage = useCallback(
     (message: ChatMessage) => {
-      if (!!message.text) {
-        const image_url = message.attachments?.find(
-          (attachment) => attachment.type === "images"
-        )?.payload.images?.[0];
-        updateMessages(
-          <AgentChatMessage
-            key={chatMessagesRef.current.length}
-            feedback={config.useFeedback ? giveFeedback : null}
-            message={message.text}
-            image_url={image_url}
-          />
-        );
+      if (!message.text) return;
 
-        // Try to keep playlist UI in sync when the agent returns /view_playlist
-        // Expected HTML list in message.text; we extract "'Title' by Artist"
-        try {
-          if (message.text.includes("Playlist ")) {
-            const regex = /<li>\s*'([^']+)'\s*by\s*([^<]+)<\/li>/g;
-            const items: { artist: string; title: string }[] = [];
-            let match: RegExpExecArray | null;
-            while ((match = regex.exec(message.text)) !== null) {
-              const title = match[1].trim();
-              const artist = match[2].trim();
-              items.push({ artist, title });
-            }
-            if (items.length > 0) {
-              setPlaylistItems(items);
-            } else if (message.text.includes("is empty")) {
+      const image_url = message.attachments?.find(
+        (attachment) => attachment.type === "images"
+      )?.payload.images?.[0];
+
+      updateMessages(
+        <AgentChatMessage
+          key={chatMessagesRef.current.length}
+          feedback={config.useFeedback ? giveFeedback : null}
+          message={message.text}
+          image_url={image_url}
+        />
+      );
+      try {
+        if (message.dialogue_acts?.length) {
+          message.dialogue_acts.forEach((act) => {
+            const getSlot = (slotName: string) =>
+              act.annotations?.find((a) => a.slot === slotName)?.value;
+
+            const intent = act.intent;
+            
+            // ✅ Add song
+            
+            if (intent === "ADD_TRACK") {
+              const artist = getSlot("artist");
+              const title = getSlot("title");
+              if (artist && title)
+                setPlaylistItems((prev) => [{ artist, title }, ...prev]);
+
+              // ✅ Remove song
+            } else if (intent === "REMOVE_TRACK") {
+              const artist = getSlot("artist");
+              const title = getSlot("title");
+              if (artist && title)
+                setPlaylistItems((prev) =>
+                  prev.filter(
+                    (t) => !(t.artist === artist && t.title === title)
+                  )
+                );
+
+              // ✅ Clear playlist
+            } else if (intent === "CLEAR_PLAYLIST") {
               setPlaylistItems([]);
-            }
 
-            // Extract playlist name from "Playlist 'name':"
-            const nameMatch = message.text.match(/Playlist\s+'([^']+)'\s*:/);
-            if (nameMatch && nameMatch[1]) {
-              setPlaylistName(nameMatch[1]);
+              // ✅ View playlist (update items and name)
             }
-          } else if (message.text.includes("Playlists (current:")) {
-            // Parse list of playlists from <ul><li>Name</li>...</ul>
-            const regex = /<li>([^<]+)<\/li>/g;
-            const names: string[] = [];
-            let m: RegExpExecArray | null;
-            while ((m = regex.exec(message.text)) !== null) names.push(m[1]);
-            if (names.length > 0) setPlaylists(names);
-          }
-        } catch (_) {
-          // Ignore parse errors; UI stays unchanged
+             else if (intent === "VIEW_PLAYLIST") {
+              const name = getSlot("playlist");
+              const tracks = act.annotations
+                ?.filter((a) => a.slot === "track")
+                .map((a) => {
+                  const [artist, title] = a.value.split(":");
+                  return { artist: artist.trim(), title: title.trim() };
+                });
+              
+              if (name) setPlaylistName(name);
+              if (tracks) setPlaylistItems(tracks);
+              
+
+              // ✅ Create playlist
+            } else if (intent === "CREATE_PLAYLIST") {
+              const name = getSlot("playlist");
+              if (name) {
+                setPlaylists((prev) => Array.from(new Set([name, ...prev])));
+                setPlaylistName(name);
+
+                sendMessage({ message: `/switch_playlist ${name}` });
+                sendMessage({ message: "/list_playlists" });
+              }
+
+              // ✅ Switch playlist
+            } else if (intent === "SWITCH_PLAYLIST") {
+              const name = getSlot("playlist");
+              if (name) {
+                setPlaylistName(name);
+                sendMessage({ message: `/view_playlist` });
+              }
+
+              // ✅ Delete playlist
+            } else if (intent === "DELETE_PLAYLIST") {
+              const name = getSlot("playlist");
+              if (name) {
+                setPlaylists((prev) => prev.filter((p) => p !== name));
+                if (playlistName === name) {
+                  setPlaylistName("default");
+                  sendMessage({ message: "/view_playlist" });
+                }
+              }
+
+              // ✅ List playlists
+            } else if (intent === "LIST_PLAYLISTS") {
+              const list = act.annotations
+                ?.filter((a) => a.slot === "playlist")
+                .map((a) => a.value);
+              if (list && list.length > 0) setPlaylists(list);
+            } else {
+              // Unknown intent
+            }
+          });
         }
+      } catch (err) {
+        console.error("Error handling message:", err);
       }
     },
-    [giveFeedback, chatMessagesRef, config]
+    [
+      giveFeedback,
+      chatMessagesRef,
+      config,
+      setPlaylistItems,
+      setPlaylistName,
+      setPlaylists,
+    ]
   );
 
   const handleButtons = useCallback(
@@ -197,142 +267,13 @@ export default function ChatBox() {
 
         <MDBCardBody>
           <div className="row g-3">
-            <div className="col-12 col-md-7">
+            <div className="col-12">
               <div className="card-body-messages">
                 {chatMessages}
                 <div className="d-flex flex-wrap justify-content-between">
                   {chatButtons}
                 </div>
               </div>
-            </div>
-            <div className="col-12 col-md-5">
-              <PlaylistPanel
-                items={playlistItems}
-                playlistName={playlistName}
-                playlists={playlists}
-                onAdd={(artist, title) => {
-                  const cmd = `/add ${artist} : ${title}`;
-                  updateMessages(
-                    <UserChatMessage
-                      key={chatMessagesRef.current.length}
-                      message={cmd}
-                    />
-                  );
-                  sendMessage({ message: cmd });
-                  // Optimistic update to immediately reflect selection and trigger cover fetch
-                  setPlaylistItems((prev) => [{ artist, title }, ...prev]);
-                  // Request canonical state from backend (validates DB presence)
-                  sendMessage({ message: "/view_playlist" });
-                }}
-                onRemove={(artist, title) => {
-                  const cmd = `/remove ${artist} : ${title}`;
-                  updateMessages(
-                    <UserChatMessage
-                      key={chatMessagesRef.current.length}
-                      message={cmd}
-                    />
-                  );
-                  sendMessage({ message: cmd });
-                  // Optimistic update; final state will sync on next /view_playlist
-                  setPlaylistItems((prev) => prev.filter((t) => !(t.artist === artist && t.title === title)));
-                  sendMessage({ message: "/view_playlist" });
-                }}
-                onClear={() => {
-                  const cmd = "/clear_playlist";
-                  updateMessages(
-                    <UserChatMessage
-                      key={chatMessagesRef.current.length}
-                      message={cmd}
-                    />
-                  );
-                  sendMessage({ message: cmd });
-                  setPlaylistItems([]);
-                  sendMessage({ message: "/view_playlist" });
-                }}
-                onRefresh={() => {
-                  const cmd = "/view_playlist";
-                  updateMessages(
-                    <UserChatMessage
-                      key={chatMessagesRef.current.length}
-                      message={cmd}
-                    />
-                  );
-                  sendMessage({ message: cmd });
-                  sendMessage({ message: "/list_playlists" });
-                }}
-                onCreate={(name) => {
-                  const cmd = `/create_playlist ${name}`;
-                  updateMessages(
-                    <UserChatMessage
-                      key={chatMessagesRef.current.length}
-                      message={cmd}
-                    />
-                  );
-                  sendMessage({ message: cmd });
-                  // switch to and view the newly created playlist explicitly
-                  sendMessage({ message: `/switch_playlist ${name}` });
-                  sendMessage({ message: `/view_playlist` });
-                  sendMessage({ message: "/list_playlists" });
-                  // Local optimistic update to dropdown
-                  setPlaylistName(name);
-                  setPlaylists((prev) => Array.from(new Set([name, ...prev])));
-                }}
-                onSwitch={(name) => {
-                  const cmd = `/switch_playlist ${name}`;
-                  updateMessages(
-                    <UserChatMessage
-                      key={chatMessagesRef.current.length}
-                      message={cmd}
-                    />
-                  );
-                  sendMessage({ message: cmd });
-                  sendMessage({ message: "/view_playlist" });
-                  sendMessage({ message: "/list_playlists" });
-                  // Local update so the dropdown reflects selection immediately
-                  setPlaylistName(name);
-                }}
-                onDelete={(name) => {
-                  const cmd = `/delete_playlist ${name}`;
-                  updateMessages(
-                    <UserChatMessage
-                      key={chatMessagesRef.current.length}
-                      message={cmd}
-                    />
-                  );
-                  sendMessage({ message: cmd });
-                  sendMessage({ message: "/view_playlist" });
-                  sendMessage({ message: "/list_playlists" });
-                  setPlaylists((prev) => prev.filter((n) => n !== name));
-                  if (playlistName === name) setPlaylistName("default");
-                }}
-              />
-
-              {/* Gallery below the panel */}
-              {playlists.length > 0 && (
-                <PlaylistGallery
-                  playlists={playlists}
-                  current={playlistName}
-                  onPreview={async (_name) => {
-                    // Avoid overriding chat message handler; use generated cover only for preview
-                    return [];
-                  }}
-                  onSwitch={(name) => {
-                    const cmd = `/switch_playlist ${name}`;
-                    updateMessages(
-                      <UserChatMessage
-                        key={chatMessagesRef.current.length}
-                        message={cmd}
-                      />
-                    );
-                    sendMessage({ message: cmd });
-                    // Immediately fetch the new playlist content so cover and table update
-                    sendMessage({ message: "/view_playlist" });
-                    sendMessage({ message: "/list_playlists" });
-                    // Local update so the dropdown reflects selection immediately
-                    setPlaylistName(name);
-                  }}
-                />
-              )}
             </div>
           </div>
         </MDBCardBody>
