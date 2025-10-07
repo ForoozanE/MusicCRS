@@ -31,6 +31,7 @@ _INTENT_CLEAR = Intent("CLEAR_PLAYLIST")
 _INTENT_CREATE_PLAYLIST = Intent("CREATE_PLAYLIST")
 _INTENT_SWITCH_PLAYLIST = Intent("SWITCH_PLAYLIST")
 _INTENT_DELETE_PLAYLIST = Intent("DELETE_PLAYLIST")
+_INTENT_LIST_PLAYLISTS = Intent("LIST_PLAYLISTS")
 
 
 class MusicCRS(Agent):
@@ -104,6 +105,23 @@ class MusicCRS(Agent):
         else:
             return f"Playlist '{self._current_playlist}' is empty.", []
 
+    def view_playlist_by_name(self, name: str):
+        if name not in self._playlists:
+            return f"Playlist '{name}' does not exist.", []
+        playlist = self._playlists[name]
+        if playlist:
+            playlist_items = [f"'{title}' by {artist}" for artist, title in playlist]
+            playlist_str = "<ol>\n" + "\n".join([f"<li>{item}</li>" for item in playlist_items]) + "\n</ol>"
+            return f"Playlist '{name}':\n{playlist_str}", [
+                DialogueAct(
+                    intent=_INTENT_VIEW,
+                    annotations=[SlotValueAnnotation("playlist", name)]
+                    + [SlotValueAnnotation("track", f"{artist}:{title}") for artist, title in playlist],
+                )
+            ]
+        else:
+            return f"Playlist '{name}' is empty.", []
+
     def clear_playlist(self):
         self._playlists[self._current_playlist].clear()
         return f"Cleared playlist '{self._current_playlist}'.", [
@@ -142,6 +160,13 @@ class MusicCRS(Agent):
                 intent=_INTENT_DELETE_PLAYLIST,
                 annotations=[SlotValueAnnotation("playlist", name)]
             )
+        ]
+
+    def list_playlists(self):
+        names = sorted(self._playlists.keys())
+        html = "<ul>\n" + "\n".join([f"<li>{n}</li>" for n in names]) + "\n</ul>"
+        return f"Playlists (current: '{self._current_playlist}'):\n{html}", [
+            DialogueAct(intent=_INTENT_LIST_PLAYLISTS)
         ]
 
     # --- Dialogue Flow ---
@@ -205,6 +230,9 @@ class MusicCRS(Agent):
         elif cmd.startswith("/create_playlist "):
             name = cmd[len("/create_playlist "):].strip()
             response, dialogue_acts = self.create_playlist(name)
+            # Immediately list playlists so the UI can update dropdown reliably
+            list_msg, _ = self.list_playlists()
+            response = response + "\n" + list_msg
 
         elif cmd.startswith("/switch_playlist "):
             name = cmd[len("/switch_playlist "):].strip()
@@ -213,6 +241,14 @@ class MusicCRS(Agent):
         elif cmd.startswith("/delete_playlist "):
             name = cmd[len("/delete_playlist "):].strip()
             response, dialogue_acts = self.delete_playlist(name)
+
+        elif cmd.startswith("/list_playlists"):
+            response, dialogue_acts = self.list_playlists()
+
+        elif cmd.startswith("/view_playlist "):
+            # Allow /view_playlist [name] to preview without switching
+            name = cmd[len("/view_playlist "):].strip()
+            response, dialogue_acts = self.view_playlist_by_name(name)
 
         elif cmd.startswith("/help"):
             response = self._help()
@@ -270,6 +306,7 @@ class MusicCRS(Agent):
             "/create_playlist [name] - Create a new playlist",
             "/switch_playlist [name] - Switch to an existing playlist",
             "/delete_playlist [name] - Delete an existing playlist",
+            "/list_playlists - List available playlists",
             "/quit - Exit the conversation",
         ]
         return "Here are the available commands:\n<ol>\n" + "\n".join(
