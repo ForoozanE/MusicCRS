@@ -13,7 +13,7 @@ export const UserContext = React.createContext<{
   user: User | null;
   setUser: React.Dispatch<React.SetStateAction<User | null>>;
 }>({
-  user: null, // no default user
+  user: null,
   setUser: () => {},
 });
 

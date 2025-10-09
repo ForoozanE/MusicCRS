@@ -15,12 +15,12 @@ import sys, os
 sys.path.append(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from database import check_exist
 
-# --- Config ---
+# Config
 OLLAMA_HOST = "https://ollama.ux.uis.no"
 OLLAMA_MODEL = "llama3.3:70b"
 OLLAMA_API_KEY = "SET YOUR API KEY HERE"
 
-# --- Intents ---
+# Intents
 _INTENT_OPTIONS = Intent("OPTIONS")
 _INTENT_INFO = Intent("INFO")
 _INTENT_HELP = Intent("HELP")
@@ -51,7 +51,7 @@ class MusicCRS(Agent):
         self._playlists = {"default": []}
         self._current_playlist = "default"
 
-    # --- Playlist Logic (reusable by both chat and UI) ---
+    # Playlist Logic
 
     def add_song(self, artist: str, title: str):
         if not artist or not title:
@@ -107,7 +107,6 @@ class MusicCRS(Agent):
                 ]
             )
         else:
-            # Return an empty DialogueAct list even if no tracks
             return (
                 f"Playlist '{self._current_playlist}' is empty.",
                 [
@@ -210,7 +209,7 @@ class MusicCRS(Agent):
             )
         ]
 
-    # --- Dialogue Flow ---
+    # Dialogue Flow
 
     def welcome(self) -> None:
         utterance = AnnotatedUtterance(
@@ -271,7 +270,6 @@ class MusicCRS(Agent):
         elif cmd.startswith("/create_playlist "):
             name = cmd[len("/create_playlist "):].strip()
             response, dialogue_acts = self.create_playlist(name)
-            # Immediately list playlists so the UI can update dropdown reliably
             list_msg, _ = self.list_playlists()
             response = response + "\n" + list_msg
 
@@ -287,7 +285,6 @@ class MusicCRS(Agent):
             response, dialogue_acts = self.list_playlists()
 
         elif cmd.startswith("/view_playlist "):
-            # Allow /view_playlist [name] to preview without switching
             name = cmd[len("/view_playlist "):].strip()
             response, dialogue_acts = self.view_playlist_by_name(name)
 
@@ -299,7 +296,6 @@ class MusicCRS(Agent):
             self.goodbye()
             return
 
-        # Send back to connector
         self._dialogue_connector.register_agent_utterance(
             AnnotatedUtterance(
                 response,
@@ -308,7 +304,7 @@ class MusicCRS(Agent):
             )
         )
 
-    # --- Helper Methods ---
+    # Helper Methods
 
     def _info(self) -> str:
         return "I am MusicCRS, a conversational recommender system for music."

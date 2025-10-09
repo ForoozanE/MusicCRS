@@ -133,7 +133,7 @@ class MusicCRS(Agent):
             )
         )
 
-    # --- Response handlers ---
+    # Response handlers
 
     def _info(self) -> str:
         """Gives information about the agent."""
@@ -156,8 +156,8 @@ class MusicCRS(Agent):
             prompt=prompt,
             options={
                 "stream": False,
-                "temperature": 0.7,  # optional: controls randomness
-                "max_tokens": 100,  # optional: limits the length of the response
+                "temperature": 0.7,
+                "max_tokens": 100,
             },
         )
 

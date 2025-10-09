@@ -31,7 +31,6 @@ export default function PlaylistPanel({
 
   const canAdd = useMemo(() => artist.trim() !== "" && title.trim() !== "", [artist, title]);
 
-  // Prefetch album art for visible items using iTunes Search API (no key required)
   useEffect(() => {
     let cancelled = false;
     async function fetchArt(artistName: string, trackTitle: string) {

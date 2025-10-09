@@ -37,7 +37,6 @@ window.ChatWidget = (config, containerId) => {
   const container = document.getElementById(containerId);
 
   if (Object.keys(config).length === 0 && container) {
-    // Read data properties from the container div and use them as the config
     const dataset = container.dataset;
     config = {
       useFeedback: "useFeedback" in dataset,
@@ -68,7 +67,4 @@ if (document.getElementById("chatWidgetContainer")) {
   window.ChatWidget({}, "chatWidgetContainer");
 }
 
-// If you want to start measuring performance in your app, pass a function
-// to log results (for example: reportWebVitals(console.log))
-// or send to an analytics endpoint. Learn more: https://bit.ly/CRA-vitals
 reportWebVitals();

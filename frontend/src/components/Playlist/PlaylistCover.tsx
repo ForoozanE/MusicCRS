@@ -45,8 +45,6 @@ export default function PlaylistCover({
     return `${playlistName}|${titles}`;
   }, [playlistName, items]);
 
-  // Try to fetch an album artwork for the first track via a public API (iTunes Search)
-  // Reset artwork when switching playlists to avoid stale image while fetching
   useEffect(() => {
     setArtUrl(null);
   }, [playlistName]);

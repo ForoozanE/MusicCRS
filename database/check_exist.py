@@ -19,11 +19,10 @@ def song_exists(artist, title):
     return track is not None
 
 if __name__ == "__main__":
-    # db = connect_db()
     artist = "Missy Elliott"
     title = "Lose Control (feat. Ciara & Fat Man Scoop)"
 
     if song_exists(artist, title):
-        print(f"✅ Found '{title}' by {artist} in database.")
+        print(f"Found '{title}' by {artist} in database.")
     else:
-        print(f"❌ '{title}' by {artist} not found.")
+        print(f"'{title}' by {artist} not found.")

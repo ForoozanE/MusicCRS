@@ -115,7 +115,7 @@ export default function ChatBox({
 
             const intent = act.intent;
             
-            // ✅ Add song
+            // Add song
             
             if (intent === "ADD_TRACK") {
               const artist = getSlot("artist");
@@ -123,7 +123,7 @@ export default function ChatBox({
               if (artist && title)
                 setPlaylistItems((prev) => [{ artist, title }, ...prev]);
 
-              // ✅ Remove song
+              // Remove song
             } else if (intent === "REMOVE_TRACK") {
               const artist = getSlot("artist");
               const title = getSlot("title");
@@ -134,11 +134,11 @@ export default function ChatBox({
                   )
                 );
 
-              // ✅ Clear playlist
+              // Clear playlist
             } else if (intent === "CLEAR_PLAYLIST") {
               setPlaylistItems([]);
 
-              // ✅ View playlist (update items and name)
+              // View playlist (update items and name)
             }
              else if (intent === "VIEW_PLAYLIST") {
               const name = getSlot("playlist");
@@ -153,7 +153,7 @@ export default function ChatBox({
               if (tracks) setPlaylistItems(tracks);
               
 
-              // ✅ Create playlist
+              // Create playlist
             } else if (intent === "CREATE_PLAYLIST") {
               const name = getSlot("playlist");
               if (name) {
@@ -164,7 +164,7 @@ export default function ChatBox({
                 sendMessage({ message: "/list_playlists" });
               }
 
-              // ✅ Switch playlist
+              // Switch playlist
             } else if (intent === "SWITCH_PLAYLIST") {
               const name = getSlot("playlist");
               if (name) {
@@ -172,7 +172,7 @@ export default function ChatBox({
                 sendMessage({ message: `/view_playlist` });
               }
 
-              // ✅ Delete playlist
+              // Delete playlist
             } else if (intent === "DELETE_PLAYLIST") {
               const name = getSlot("playlist");
               if (name) {
@@ -183,7 +183,7 @@ export default function ChatBox({
                 }
               }
 
-              // ✅ List playlists
+              // List playlists
             } else if (intent === "LIST_PLAYLISTS") {
               const list = act.annotations
                 ?.filter((a) => a.slot === "playlist")

@@ -20,12 +20,12 @@ export default function useSocketConnection(
 
     newSocket.on("connect_error", (error) => {
       console.error("Connection error", error);
-      setConnectError(error); // Set connection error
+      setConnectError(error);
     });
 
     newSocket.on("connect_timeout", () => {
       console.error("Connection timeout");
-      setConnectError(new Error("Connection timeout")); // Set timeout as connection error
+      setConnectError(new Error("Connection timeout"));
     });
 
     newSocket.on("connect", () => {

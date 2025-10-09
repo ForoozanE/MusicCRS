@@ -2,14 +2,14 @@ import React, { useState } from "react";
 import ChatBox from "./ChatBox";
 import PlaylistPanel from "../Playlist/PlaylistPanel";
 import PlaylistGallery from "../Playlist/PlaylistGallery";
-import { useSocket } from "../../contexts/SocketContext"; // ✅ import socket context
+import { useSocket } from "../../contexts/SocketContext"; // import socket context
 
 export default function MainLayout() {
   const [playlistItems, setPlaylistItems] = useState<{ artist: string; title: string }[]>([]);
   const [playlistName, setPlaylistName] = useState<string>("default");
   const [playlists, setPlaylists] = useState<string[]>([]);
 
-  // ✅ useSocket gives us the backend link
+  // useSocket gives us the backend link
   const { sendMessage } = useSocket();
 
   // --- Playlist action handlers ---
@@ -53,7 +53,7 @@ export default function MainLayout() {
     sendMessage({ message: "/switch_playlist default" }); // backend will return the correct state
   };
 
-  // --- Layout ---
+  // Layout
   return (
     <div
       style={{
