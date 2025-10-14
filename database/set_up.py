@@ -119,5 +119,5 @@ def load_all_slices(db, data_dir="data", num_files=None, start_index=0):
 if __name__ == "__main__":
     print("Setting up MongoDB database...")
     db = connect_db()
-    load_all_slices(db, data_dir="../mpd.v1/data", num_files=300, start_index=700)
+    load_all_slices(db, data_dir="../data", num_files=900, start_index=100)
     print("MongoDB setup complete!")
