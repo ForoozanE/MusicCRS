@@ -36,6 +36,7 @@ _INTENT_LIST_PLAYLISTS = Intent("LIST_PLAYLISTS")
 _INTENT_QUERY_TRACK = Intent("QUERY_TRACK")
 _INTENT_QUERY_ARTIST = Intent("QUERY_ARTIST")
 _INTENT_PLAYLIST_STATS = Intent("PLAYLIST_STATS")
+_INTENT_ALBUM_QUERY = Intent("ALBUM_QUERY")
 
 
 class MusicCRS(Agent):
@@ -53,47 +54,125 @@ class MusicCRS(Agent):
 
         self._playlists = {"default": []}
         self._current_playlist = "default"
+        self._pending_choices = None
 
     # Playlist Logic
-
     def add_song(self, artist: str, title: str):
-        if not artist or not title:
-            return "Please provide the artist and title in the format: /add Artist : Title", []
+        # if not artist or not title:
+            # return "Please provide the artist and title in the format: /add Artist : Title", []
+        if artist and title:
+            track = check_exist.song_exists(artist, title)
+            if track:
+                # self._playlists[self._current_playlist].append((artist, title))
+                song_entry = {
+                    "artist": track["artist_name"],
+                    "title": track["track_name"],
+                    "album": track.get("album_name", ""),
+                    "duration_ms": track.get("duration_ms", 0),
+                    "track_uri": track.get("_id") or track.get("track_uri", "")
+                }
+                if song_entry in self._playlists[self._current_playlist]:
+                    return f"'{title}' by {artist} is already in playlist '{self._current_playlist}'.", []
 
-        track = check_exist.song_exists(artist, title)
-        if track:
-            song_entry = {
-                "artist": track["artist_name"],
-                "title": track["track_name"],
-                "album": track.get("album_name", ""),
-                "duration_ms": track.get("duration_ms", 0),
-                "track_uri": track.get("_id") or track.get("track_uri", "")
-            }
-            self._playlists[self._current_playlist].append(song_entry)
-            return f"Added '{title}' by {artist} to playlist '{self._current_playlist}'.", [
-                DialogueAct(
-                    intent=_INTENT_ADD,
-                    annotations=[
-                        SlotValueAnnotation("playlist", self._current_playlist),
-                        SlotValueAnnotation("artist", artist),
-                        SlotValueAnnotation("title", title),
-                    ],
-                )
-            ]
+                self._playlists[self._current_playlist].append(song_entry)
+                return f"Added '{song_entry['title']}' by {song_entry['artist']} to playlist '{self._current_playlist}'.", [
+                    DialogueAct(
+                        intent=_INTENT_ADD,
+                        annotations=[
+                            SlotValueAnnotation("playlist", self._current_playlist),
+                            SlotValueAnnotation("artist", song_entry["artist"]),
+                            SlotValueAnnotation("title", song_entry["title"]),
+                        ],
+                    )
+                ]
+            else:
+                return f"'{title}' by {artist} was not found in the database.", []
+
+        if title and not artist:
+            matches = check_exist.find_by_title(title, limit=1000)
+            if not matches:
+                self._pending_choices = None
+                return f"No matches found for '{title}'.", []
+            candidates = []
+            playlist = self._playlists[self._current_playlist]
+            for doc in matches:
+                # keep whatever useful info is present
+                doc["similarity_score"] = self.compute_similarity(doc, playlist)
+            matches.sort(key=lambda x: x["similarity_score"], reverse=True)
+            
+            for doc in matches:
+                candidates.append({
+                        "artist": doc.get("artist_name", "Unknown"),
+                        "title": doc.get("track_name", "Unknown"),
+                        "album": doc.get("album_name", ""),
+                        "duration_ms": doc.get("duration_ms", 0),
+                        "track_uri": doc.get("_id") or doc.get("track_uri", "")
+                    })
+            self._pending_choices = candidates
+            display_count = min(len(candidates), 10)
+            msg = f"Found {len(candidates)} match(es) for '{title}':\n<ol>\n"
+            for i, c in enumerate(candidates[:display_count], start=1):
+                # show a short summary: Title — Artist (Album) [duration if available]
+                
+                msg += f"<li>{c['title']} by {c['artist']}</li>\n"
+            msg += "</ol>\n"
+            msg += "Type `/choose N` to add the corresponding track (e.g. `/choose 1`)."
+            return msg, []
+        return "Please provide a song title (either `/add Artist : Title` or `/add Title`).", []
+    
+    
+    def choose_song(self, cmd: str):
+        parts = cmd.split()
+        if len(parts) < 2:
+            response = "Please provide the number of the choice, e.g. `/choose 1`."
+            return response, []
         else:
-            return f"'{title}' by {artist} was not found in the database.", []
+            try:
+                idx = int(parts[1]) - 1
+            except ValueError:
+                response = "Invalid choice number. Use `/choose 1` for the first suggestion."
+                idx = None
+                return response, []
 
+            if idx is not None:
+                if not self._pending_choices:
+                    response = "No pending song choices. Try `/add <title>` first."
+                elif idx < 0 or idx >= len(self._pending_choices):
+                    response = f"Invalid choice. Please select a number between 1 and {len(self._pending_choices)}."
+                else:
+                    choice = self._pending_choices[idx]
+                    if choice in self._playlists[self._current_playlist]:
+                        response = f"'{choice['title']}' by {choice['artist']} is already in playlist '{self._current_playlist}'."
+                        self._pending_choices = None
+                        return response, []
+                    self._playlists[self._current_playlist].append(choice)
+                    # self._playlists[self._current_playlist].append((choice["artist"], choice["title"]))
+                    # Clear pending choices now that user picked one
+                    self._pending_choices = None
+                    response = f"Added '{choice['title']}' by {choice['artist']} to playlist '{self._current_playlist}'."
+                    dialogue_acts = [
+                        DialogueAct(
+                            intent=_INTENT_ADD,
+                            annotations=[
+                                SlotValueAnnotation("playlist", self._current_playlist),
+                                SlotValueAnnotation("artist", choice["artist"]),
+                                SlotValueAnnotation("title", choice["title"]),
+                            ],
+                        )
+                    ]
+                    return response, dialogue_acts
+        return "No pending song choices. Try `/add <title>` first.", []
+    
+    
     def remove_song(self, artist: str, title: str):
         playlist = self._playlists[self._current_playlist]
-        # Find song entry in playlist
-        song_entry = None
+        track = None
         for song in playlist:
-            if song["artist"] == artist and song["title"] == title:
-                song_entry = song
+            if song["artist"].lower() == artist.lower() and song["title"].lower() == title.lower():
+                track = song
                 break
-        
-        if song_entry:
-            playlist.remove(song_entry)
+        if track:
+            playlist.remove(track)
             return f"Removed '{title}' by {artist} from playlist '{self._current_playlist}'.", [
                 DialogueAct(
                     intent=_INTENT_REMOVE,
@@ -106,6 +185,7 @@ class MusicCRS(Agent):
             ]
         else:
             return f"'{title}' by {artist} is not in playlist '{self._current_playlist}'.", []
+        
     
     def view_playlist(self):
         playlist = self._playlists[self._current_playlist]
@@ -138,7 +218,7 @@ class MusicCRS(Agent):
         if name not in self._playlists:
             return f"Playlist '{name}' does not exist.", []
         playlist = self._playlists[name]
-        print(playlist)
+
         if playlist:
             playlist_items = [f"'{song['title']}' by {song['artist']}" for song in playlist]
             playlist_str = "<ol>\n" + "\n".join([f"<li>{item}</li>" for item in playlist_items]) + "\n</ol>"
@@ -159,7 +239,6 @@ class MusicCRS(Agent):
                     )
                 ]
             )
-
     def clear_playlist(self):
         self._playlists[self._current_playlist].clear()
         return f"Cleared playlist '{self._current_playlist}'.", [
@@ -224,6 +303,16 @@ class MusicCRS(Agent):
                 annotations=[SlotValueAnnotation("playlist", n) for n in names]
             )
         ]
+        
+        
+    def most_freq_artist_in_album(self, album_name: str):
+        result = check_exist.most_frequent_artist_in_album(album_name)
+        if result:
+            artist, count = result[0]["_id"], result[0]["count"]
+            dialogue_acts = [DialogueAct(intent=_INTENT_ALBUM_QUERY, annotations=[SlotValueAnnotation("album", album_name)])]
+            return f"Artist with most tracks in '{album_name}' is {artist} ({count} tracks).", dialogue_acts
+        else:
+            return f"No tracks found for album '{album_name}'.", []
 
     # R3.3: Query Functions
 
@@ -267,26 +356,39 @@ class MusicCRS(Agent):
             )
         ]
 
-    def query_track_artist(self, title: str):
+    def query_track_artist(self, title: str, limit: int):
         """R3.3 Track Q3: Who is the artist of [track]?"""
-        db = check_exist.connect_db()
-        # Search for track by title (case-insensitive)
-        track = db.tracks.find_one({"track_name": {"$regex": f"^{title}$", "$options": "i"}})
-        
-        if not track:
+
+        tracks = check_exist.who_sings(title, limit=limit)
+
+        if not tracks:
             return f"Track '{title}' not found in database.", []
-        
-        artist = track.get("artist_name", "Unknown Artist")
-        return f"'{title}' is by {artist}.", [
+
+        track_items = [f"{t.get('track_name', 'Unknown Track')} — {t.get('artist_name', 'Unknown Artist')}" for t in tracks]
+
+        html = "<ul>\n" + "\n".join([f"<li>{item}</li>" for item in track_items]) + "\n</ul>"
+
+        track_list = [
+            {
+                "title": t.get("track_name", title),
+                "artist": t.get("artist_name", "Unknown Artist")
+            }
+            for t in tracks
+        ]
+
+        dialogue_acts = [
             DialogueAct(
                 intent=_INTENT_QUERY_TRACK,
                 annotations=[
                     SlotValueAnnotation("title", title),
-                    SlotValueAnnotation("artist", artist),
+                    SlotValueAnnotation("tracks", track_list),
                     SlotValueAnnotation("query_type", "artist")
                 ]
             )
         ]
+
+        return html, dialogue_acts
+
 
     def query_artist_albums(self, artist: str):
         """R3.3 Artist Q1: What albums by [artist] are available?"""
@@ -312,24 +414,6 @@ class MusicCRS(Agent):
             )
         ]
 
-    def query_artist_popular_album(self, artist: str):
-        """R3.3 Artist Q2: Which [artist] album appears in most playlists?"""
-        album, count = check_exist.get_most_popular_artist_album(artist)
-        
-        if not album:
-            return f"No playlist data found for {artist}.", []
-        
-        return f"'{album}' by {artist} is the most popular, appearing in {count} playlists.", [
-            DialogueAct(
-                intent=_INTENT_QUERY_ARTIST,
-                annotations=[
-                    SlotValueAnnotation("artist", artist),
-                    SlotValueAnnotation("album", album),
-                    SlotValueAnnotation("playlist_count", str(count)),
-                    SlotValueAnnotation("query_type", "popular_album")
-                ]
-            )
-        ]
 
     def query_artist_track_count(self, artist: str):
         """R3.3 Artist Q3 (BONUS): How many tracks by [artist]?"""
@@ -517,10 +601,16 @@ class MusicCRS(Agent):
                     annotations=[SlotValueAnnotation("option", option) for option in options],
                 )
             ]
-
+        
         elif cmd.startswith("/add"):
             artist, title = self._extract_artist_title(cmd)
+            if not title and not artist:
+                title = self._extract_title_only(cmd)
+                artist = ""
             response, dialogue_acts = self.add_song(artist, title)
+            
+        elif cmd.startswith("/choose"):
+            response, dialogue_acts = self.choose_song(cmd)
 
         elif cmd.startswith("/remove"):
             artist, title = self._extract_artist_title(cmd)
@@ -552,19 +642,38 @@ class MusicCRS(Agent):
         elif cmd.startswith("/view_playlist "):
             name = cmd[len("/view_playlist "):].strip()
             response, dialogue_acts = self.view_playlist_by_name(name)
+            
+        elif cmd.startswith("/album_top_artist "):
+            album_name = cmd[len("/album_top_artist "):].strip()
+            if album_name:
+                response, dialogue_acts = self.most_freq_artist_in_album(album_name)
+            else:
+                response = "Please provide the album name, e.g. /album_top_artist Best of 90s"
+                dialogue_acts = []
 
         # R3.3: Track queries
         elif cmd.startswith("/query_track_album "):
             artist, title = self._extract_artist_title(cmd.replace("/query_track_album", "/add"))
             response, dialogue_acts = self.query_track_album(artist, title)
+            
 
         elif cmd.startswith("/query_track_playlists "):
             artist, title = self._extract_artist_title(cmd.replace("/query_track_playlists", "/add"))
             response, dialogue_acts = self.query_track_playlists(artist, title)
 
+
         elif cmd.startswith("/query_track_artist "):
-            title = cmd[len("/query_track_artist "):].strip()
-            response, dialogue_acts = self.query_track_artist(title)
+            parts = cmd[len("/query_track_artist "):].strip().split()
+
+            limit = 20  
+
+            if len(parts) > 1 and parts[-1].isdigit():
+                limit = int(parts[-1])
+                title = " ".join(parts[:-1])
+            else:
+                title = " ".join(parts)
+
+            response, dialogue_acts = self.query_track_artist(title, limit)
 
         elif cmd.startswith("/query_track_duration "):
             artist, title = self._extract_artist_title(cmd.replace("/query_track_duration", "/add"))
@@ -574,10 +683,6 @@ class MusicCRS(Agent):
         elif cmd.startswith("/query_artist_albums "):
             artist = cmd[len("/query_artist_albums "):].strip()
             response, dialogue_acts = self.query_artist_albums(artist)
-
-        elif cmd.startswith("/query_artist_popular "):
-            artist = cmd[len("/query_artist_popular "):].strip()
-            response, dialogue_acts = self.query_artist_popular_album(artist)
 
         elif cmd.startswith("/query_artist_count "):
             artist = cmd[len("/query_artist_count "):].strip()
@@ -643,13 +748,88 @@ class MusicCRS(Agent):
             + "</ol>\n"
         )
 
+    
     def _extract_artist_title(self, command: str):
         pattern = r"^/(add|remove)\s+([^:]+)\s*:\s*(.+)$"
         match = re.match(pattern, command)
         return (match.group(2).strip(), match.group(3).strip()) if match else ("", "")
+    
+    def _extract_title_only(self, command: str):
+        pattern = r"^/(add|remove)\s+(.+)$"
+        match = re.match(pattern, command)
+        if not match:
+            return ""
+
+        title = match.group(2).strip()
+        title = title.rstrip(":").strip()
+        return title
+    
+    def compute_similarity(self, track, playlist):
+        score = 0.0
+        # Get all artists and albums in the playlist
+        playlist_artists = {t["artist"] for t in playlist}
+        playlist_albums = {t["album"] for t in playlist}
+        playlist_durations = [t["duration_ms"] for t in playlist if "duration_ms" in t]
+
+        # 1️⃣ Artist overlap
+        if track["artist_name"] in playlist_artists:
+            score += 0.625
+
+        # 2️⃣ Album overlap
+        if track["album_name"] in playlist_albums:
+            score += 0.25
+
+        # 3️⃣ Duration similarity
+        if playlist_durations:
+            avg_duration = sum(playlist_durations) / len(playlist_durations)
+            diff = abs(track["duration_ms"] - avg_duration) / avg_duration
+            if diff < 0.15:
+                score += 0.125
+
+        return score
 
     def _help(self) -> str:
-        return """Here's what you can ask me:<br><br><strong>About Artists:</strong><br>• Which [Artist Name] album is most popular?<br>  → /query_artist_popular Artist<br><br>• How many songs by [Artist Name] are available?<br>  → /query_artist_count Artist<br><br>• Show me [Artist Name] tracks in my playlist<br>  → /query_artist_in_playlist Artist<br><br><br><strong>About Songs:</strong><br>• What album is [Song] by [Artist] from?<br>  → /query_track_album Artist : Title<br><br>• How popular is [Song] by [Artist]?<br>  → /query_track_playlists Artist : Title<br><br>• Who sings [Song Name]?<br>  → /query_track_artist Title<br><br><br><strong>Manage Your Playlists:</strong><br>• Add a song: /add Artist : Title<br>• Remove a song: /remove Artist : Title<br>• View your playlist: /view_playlist<br>• Clear playlist: /clear_playlist<br>• Create new playlist: /create_playlist [name]<br>• Switch playlist: /switch_playlist [name]<br>• Delete playlist: /delete_playlist [name]<br>• List all playlists: /list_playlists<br><br><br><strong> Playlist Statistics:</strong><br>• /stats - View statistics for current playlist<br><br><br><strong>Other Commands:</strong><br>• /info - Learn about me<br>• /ask_llm [question] - Ask me anything using AI<br>• /options - Get suggestions<br>• /quit - End our conversation"""
+        return """Here's what you can ask me:<br><br>
+            <strong>🎵 About Artists:</strong><br>
+            • How many songs by [Artist Name] are available?<br>
+            → <code>/query_artist_count Artist</code><br><br>
+            • Show me [Artist Name] tracks in my playlist<br>
+            → <code>/query_artist_in_playlist Artist</code><br><br><br>
+
+            <strong>🎧 About Songs:</strong><br>
+            • What album is [Song] by [Artist] from?<br>
+            → <code>/query_track_album Artist : Title</code><br><br>
+            • How popular is [Song] by [Artist]?<br>
+            → <code>/query_track_playlists Artist : Title</code><br><br>
+            • Who sings [Song Name]? (optional limit for results)<br>
+            → <code>/query_track_artist Title [limit]</code><br><br><br>
+
+            <strong>🪄 Manage Your Playlists:</strong><br>
+            • Add a song: <code>/add Artist : Title</code><br>
+            • Add by title only (you’ll get suggestions): <code>/add [Title]</code><br>
+            • Remove a song: <code>/remove Artist : Title</code><br>
+            • View your playlist: <code>/view_playlist</code><br>
+            • Clear playlist: <code>/clear_playlist</code><br>
+            • Create a new playlist: <code>/create_playlist [name]</code><br>
+            • Switch to another playlist: <code>/switch_playlist [name]</code><br>
+            • Delete a playlist: <code>/delete_playlist [name]</code><br>
+            • List all playlists: <code>/list_playlists</code><br><br><br>
+
+            <strong>📊 Playlist Statistics:</strong><br>
+            • View statistics for your current playlist<br>
+            → <code>/stats</code><br><br>
+            • Show the artist who appears most often in an album<br>
+            → <code>/album_top_artist [Album Name]</code><br><br><br>
+
+            <strong>🤖 Other Commands:</strong><br>
+            • Get information about me: <code>/info</code><br>
+            • Ask any question to the LLM: <code>/ask_llm [question]</code><br>
+            • Show available options: <code>/options</code><br>
+            • Quit the conversation: <code>/quit</code><br><br><br>
+
+            💡 <b>Tip:</b> When adding a song by title only (e.g., <code>/add Lose</code>), 
+            the system will search the database and show you a ranked list of possible matches. 
+            You can then choose the correct one to add to your playlist."""
 
 
 

@@ -148,7 +148,7 @@ export default function PlaylistPanel({
         {items.length === 0 ? (
           <div className="text-muted">No tracks in playlist.</div>
         ) : (
-          <div className="table-responsive">
+          <div className="playlist-table-scroll">
             <table className="table align-middle">
               <thead>
                 <tr>

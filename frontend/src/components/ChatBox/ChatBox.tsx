@@ -130,7 +130,11 @@ export default function ChatBox({
               if (artist && title)
                 setPlaylistItems((prev) =>
                   prev.filter(
-                    (t) => !(t.artist === artist && t.title === title)
+                    (t) =>
+                        !(
+                          t.artist.toLowerCase() === artist.toLowerCase() &&
+                          t.title.toLowerCase() === title.toLowerCase()
+                        )
                   )
                 );
 
