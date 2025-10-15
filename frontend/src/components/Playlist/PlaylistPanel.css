@@ -91,3 +91,95 @@
 .playlist-table-scroll .table {
   margin-bottom: 0;
 }
+
+/* R3.6: Album Cover Play Button Overlay (Spotify-style) */
+.album-cover-container {
+  position: relative;
+  overflow: hidden;
+}
+
+.album-cover-container:hover .play-overlay {
+  opacity: 1 !important;
+}
+
+.play-overlay {
+  transition: opacity 0.2s ease;
+  pointer-events: none;
+}
+
+.play-overlay.playing {
+  opacity: 1 !important;
+}
+
+/* Hover effect for table rows */
+.playlist-panel .table tbody tr:hover {
+  background-color: rgba(255, 255, 255, 0.05);
+}
+
+/* R3.6: Spotify-Style Features */
+
+/* Green text for playing track (Spotify style) */
+.track-playing {
+  color: #1db954 !important;
+}
+
+/* Track number cell */
+.track-number-cell {
+  text-align: center;
+  vertical-align: middle;
+}
+
+/* Animated Equalizer Bars (Spotify style) */
+.equalizer {
+  display: inline-flex;
+  align-items: flex-end;
+  justify-content: center;
+  height: 16px;
+  gap: 2px;
+}
+
+.equalizer .bar {
+  width: 3px;
+  background-color: #1db954;
+  border-radius: 2px;
+  animation: equalize 0.8s ease-in-out infinite;
+}
+
+.equalizer .bar:nth-child(1) {
+  animation-delay: 0s;
+  height: 4px;
+}
+
+.equalizer .bar:nth-child(2) {
+  animation-delay: 0.2s;
+  height: 8px;
+}
+
+.equalizer .bar:nth-child(3) {
+  animation-delay: 0.4s;
+  height: 6px;
+}
+
+@keyframes equalize {
+  0%, 100% {
+    transform: scaleY(1);
+  }
+  50% {
+    transform: scaleY(1.8);
+  }
+}
+
+/* Show play button on row hover */
+.playlist-row:hover .album-cover-container .play-overlay {
+  opacity: 1 !important;
+}
+
+/* Track number transitions */
+.track-number {
+  display: inline-block;
+  transition: opacity 0.2s ease;
+}
+
+.playlist-row:hover .track-number {
+  opacity: 0.6;
+}

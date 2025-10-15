@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from "react";
 import "./PlaylistPanel.css";
 import PlaylistCover from "./PlaylistCover";
+import AudioPlayer from "../AudioPlayer/AudioPlayer";
 
 export default function PlaylistPanel({
   items,
@@ -28,8 +29,49 @@ export default function PlaylistPanel({
   const [artist, setArtist] = useState("");
   const [title, setTitle] = useState("");
   const [artCache, setArtCache] = useState<Record<string, string | null>>({});
+  
+  // R3.6: Audio player state
+  const [currentlyPlaying, setCurrentlyPlaying] = useState<{ artist: string; title: string } | null>(null);
+  const [previewUrl, setPreviewUrl] = useState<string | null>(null);
+  const [loadingPreview, setLoadingPreview] = useState<string | null>(null);
 
   const canAdd = useMemo(() => artist.trim() !== "" && title.trim() !== "", [artist, title]);
+
+  // R3.6: Function to fetch preview URL from backend API
+  const handlePlayTrack = async (trackArtist: string, trackTitle: string) => {
+    const trackKey = `${trackArtist}:${trackTitle}`;
+    
+    // If already playing this track, stop it
+    if (currentlyPlaying?.artist === trackArtist && currentlyPlaying?.title === trackTitle) {
+      setCurrentlyPlaying(null);
+      setPreviewUrl(null);
+      return;
+    }
+
+    // Set loading state
+    setLoadingPreview(trackKey);
+    
+    try {
+      // Call backend API to get preview URL
+      const apiUrl = `http://127.0.0.1:5000/api/track/preview?artist=${encodeURIComponent(trackArtist)}&title=${encodeURIComponent(trackTitle)}`;
+      const response = await fetch(apiUrl);
+      const data = await response.json();
+      
+      if (data.found && data.preview_url) {
+        setCurrentlyPlaying({ artist: trackArtist, title: trackTitle });
+        setPreviewUrl(data.preview_url);
+      } else {
+        // Preview not available, but still show player with error message
+        setCurrentlyPlaying({ artist: trackArtist, title: trackTitle });
+        setPreviewUrl(null);
+      }
+    } catch (error) {
+      console.error("Error fetching preview URL:", error);
+      alert("Failed to load preview. Please try again.");
+    } finally {
+      setLoadingPreview(null);
+    }
+  };
 
   useEffect(() => {
     let cancelled = false;
@@ -156,27 +198,99 @@ export default function PlaylistPanel({
                   <th style={{ width: 56 }}></th>
                   <th style={{ color: "#6c757d", fontWeight: 600 }}>Title</th>
                   <th style={{ color: "#6c757d", fontWeight: 600 }}>Artist</th>
-                  <th style={{ width: 80 }}></th>
+                  <th style={{ width: 90 }}></th>
                 </tr>
               </thead>
               <tbody>
                 {items.map(({ artist, title }, idx) => {
                   const key = `${artist} - ${title}`;
                   const art = artCache[key];
+                  const trackKey = `${artist}:${title}`;
+                  const isPlaying = currentlyPlaying?.artist === artist && currentlyPlaying?.title === title;
+                  const isLoading = loadingPreview === trackKey;
+                  
                   return (
-                    <tr key={`${artist}-${title}-${idx}`}>
-                      <td className="text-muted">{idx + 1}</td>
-                      <td>
-                        {art ? (
-                          <img src={art} alt="art" style={{ width: 40, height: 40, borderRadius: 4, objectFit: "cover" }} />
+                    <tr key={`${artist}-${title}-${idx}`} className="playlist-row">
+                      {/* Track Number or Animated Equalizer */}
+                      <td className="text-muted track-number-cell">
+                        {isPlaying ? (
+                          <div className="equalizer">
+                            <span className="bar"></span>
+                            <span className="bar"></span>
+                            <span className="bar"></span>
+                          </div>
                         ) : (
-                          <div style={{ width: 40, height: 40, borderRadius: 4, background: "#2a2a2a" }} />
+                          <span className="track-number">{idx + 1}</span>
                         )}
                       </td>
-                      <td className="fw-semibold">{title}</td>
-                      <td className="text-muted">{artist}</td>
+                      
+                      {/* Album Cover with Play Button */}
                       <td>
-                        <button className="btn btn-sm btn-outline-danger" onClick={() => onRemove(artist, title)}>
+                        <div 
+                          style={{ 
+                            position: "relative", 
+                            width: 40, 
+                            height: 40,
+                            cursor: "pointer"
+                          }}
+                          className="album-cover-container"
+                          onClick={() => handlePlayTrack(artist, title)}
+                        >
+                          {art ? (
+                            <img src={art} alt="art" style={{ width: 40, height: 40, borderRadius: 4, objectFit: "cover" }} />
+                          ) : (
+                            <div style={{ width: 40, height: 40, borderRadius: 4, background: "#2a2a2a" }} />
+                          )}
+                          {/* Play/Pause overlay button */}
+                          <div 
+                            className={`play-overlay ${isPlaying ? "playing" : ""}`}
+                            style={{
+                              position: "absolute",
+                              top: 0,
+                              left: 0,
+                              width: "100%",
+                              height: "100%",
+                              display: "flex",
+                              alignItems: "center",
+                              justifyContent: "center",
+                              borderRadius: 4,
+                              backgroundColor: "rgba(0, 0, 0, 0.6)",
+                              opacity: isPlaying ? 1 : 0,
+                              transition: "opacity 0.2s ease"
+                            }}
+                          >
+                            <div style={{
+                              width: 24,
+                              height: 24,
+                              borderRadius: "50%",
+                              backgroundColor: "#1db954",
+                              display: "flex",
+                              alignItems: "center",
+                              justifyContent: "center",
+                              color: "white",
+                              fontSize: 12,
+                              fontWeight: "bold"
+                            }}>
+                              {isLoading ? "⟳" : isPlaying ? "⏸" : "▶"}
+                            </div>
+                          </div>
+                        </div>
+                      </td>
+                      
+                      {/* Track Title - Green when playing */}
+                      <td className={`fw-semibold ${isPlaying ? "track-playing" : ""}`}>
+                        {title}
+                      </td>
+                      
+                      {/* Artist Name */}
+                      <td className="text-muted">{artist}</td>
+                      
+                      {/* Actions - Remove button */}
+                      <td>
+                        <button 
+                          className="btn btn-sm btn-outline-danger" 
+                          onClick={() => onRemove(artist, title)}
+                        >
                           Remove
                         </button>
                       </td>
@@ -186,6 +300,19 @@ export default function PlaylistPanel({
               </tbody>
             </table>
           </div>
+        )}
+
+        {/* R3.6: Audio Player - Shows when a track is selected */}
+        {currentlyPlaying && (
+          <AudioPlayer
+            previewUrl={previewUrl}
+            trackName={currentlyPlaying.title}
+            artistName={currentlyPlaying.artist}
+            onClose={() => {
+              setCurrentlyPlaying(null);
+              setPreviewUrl(null);
+            }}
+          />
         )}
       </div>
     </div>

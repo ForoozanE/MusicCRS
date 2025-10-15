@@ -721,10 +721,10 @@ class MusicCRS(Agent):
 
 <h4>What I can do:</h4>
 <ul>
-    <li>🎼 <strong>Build Playlists:</strong> Create, manage, and organize multiple playlists</li>
-    <li>🔍 <strong>Search Music:</strong> Find songs and artists from the Spotify Million Playlist Dataset</li>
-    <li>📊 <strong>Get Insights:</strong> Learn about album popularity, track counts, and more</li>
-    <li>💬 <strong>Chat Naturally:</strong> Ask me questions about music in a conversational way</li>
+    <li> <strong>Build Playlists:</strong> Create, manage, and organize multiple playlists</li>
+    <li> <strong>Search Music:</strong> Find songs and artists from the Spotify Million Playlist Dataset</li>
+    <li> <strong>Get Insights:</strong> Learn about album popularity, track counts, and more</li>
+    <li> <strong>Chat Naturally:</strong> Ask me questions about music in a conversational way</li>
 </ul>
 
 <p><strong>Database:</strong> I have access to thousands of tracks and playlists from Spotify!</p>
@@ -771,15 +771,15 @@ class MusicCRS(Agent):
         playlist_albums = {t["album"] for t in playlist}
         playlist_durations = [t["duration_ms"] for t in playlist if "duration_ms" in t]
 
-        # 1️⃣ Artist overlap
+        # Artist overlap
         if track["artist_name"] in playlist_artists:
             score += 0.625
 
-        # 2️⃣ Album overlap
+        # Album overlap
         if track["album_name"] in playlist_albums:
             score += 0.25
 
-        # 3️⃣ Duration similarity
+        # Duration similarity
         if playlist_durations:
             avg_duration = sum(playlist_durations) / len(playlist_durations)
             diff = abs(track["duration_ms"] - avg_duration) / avg_duration
@@ -790,13 +790,13 @@ class MusicCRS(Agent):
 
     def _help(self) -> str:
         return """Here's what you can ask me:<br><br>
-            <strong>🎵 About Artists:</strong><br>
+            <strong> About Artists:</strong><br>
             • How many songs by [Artist Name] are available?<br>
             → <code>/query_artist_count Artist</code><br><br>
             • Show me [Artist Name] tracks in my playlist<br>
             → <code>/query_artist_in_playlist Artist</code><br><br><br>
 
-            <strong>🎧 About Songs:</strong><br>
+            <strong> About Songs:</strong><br>
             • What album is [Song] by [Artist] from?<br>
             → <code>/query_track_album Artist : Title</code><br><br>
             • How popular is [Song] by [Artist]?<br>
@@ -804,7 +804,7 @@ class MusicCRS(Agent):
             • Who sings [Song Name]? (optional limit for results)<br>
             → <code>/query_track_artist Title [limit]</code><br><br><br>
 
-            <strong>🪄 Manage Your Playlists:</strong><br>
+            <strong> Manage Your Playlists:</strong><br>
             • Add a song: <code>/add Artist : Title</code><br>
             • Add by title only (you’ll get suggestions): <code>/add [Title]</code><br>
             • Remove a song: <code>/remove Artist : Title</code><br>
@@ -815,25 +815,29 @@ class MusicCRS(Agent):
             • Delete a playlist: <code>/delete_playlist [name]</code><br>
             • List all playlists: <code>/list_playlists</code><br><br><br>
 
-            <strong>📊 Playlist Statistics:</strong><br>
+            <strong> Playlist Statistics:</strong><br>
             • View statistics for your current playlist<br>
             → <code>/stats</code><br><br>
             • Show the artist who appears most often in an album<br>
             → <code>/album_top_artist [Album Name]</code><br><br><br>
 
-            <strong>🤖 Other Commands:</strong><br>
+            <strong> Other Commands:</strong><br>
             • Get information about me: <code>/info</code><br>
             • Ask any question to the LLM: <code>/ask_llm [question]</code><br>
             • Show available options: <code>/options</code><br>
-            • Quit the conversation: <code>/quit</code><br><br><br>
-
-            💡 <b>Tip:</b> When adding a song by title only (e.g., <code>/add Lose</code>), 
-            the system will search the database and show you a ranked list of possible matches. 
-            You can then choose the correct one to add to your playlist."""
+            • Quit the conversation: <code>/quit</code><br><br><br>"""
 
 
 
 if __name__ == "__main__":
     platform = FlaskSocketPlatform(MusicCRS)
+    
+    # Register custom API endpoints for preview playback (R3.6)
+    try:
+        from api_endpoints import register_api_routes
+        register_api_routes(platform.app)
+        print("MusicCRS API endpoints registered successfully")
+    except Exception as e:
+        print(f"Warning: Could not register API endpoints: {e}")
+    
     platform.start()
-    # platform.start()
