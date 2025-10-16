@@ -825,7 +825,11 @@ class MusicCRS(Agent):
             • Get information about me: <code>/info</code><br>
             • Ask any question to the LLM: <code>/ask_llm [question]</code><br>
             • Show available options: <code>/options</code><br>
-            • Quit the conversation: <code>/quit</code><br><br><br>"""
+            • Quit the conversation: <code>/quit</code><br><br><br>
+
+            💡 <b>Tip:</b> When adding a song by title only (e.g., <code>/add Lose</code>), 
+            the system will search the database and show you a ranked list of possible matches. 
+            You can then choose the correct one to add to your playlist."""
 
 
 

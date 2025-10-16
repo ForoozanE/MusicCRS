@@ -1,7 +1,6 @@
 import React, { useEffect, useMemo, useState } from "react";
 import "./PlaylistPanel.css";
 import PlaylistCover from "./PlaylistCover";
-import AudioPlayer from "../AudioPlayer/AudioPlayer";
 
 export default function PlaylistPanel({
   items,
@@ -34,15 +33,19 @@ export default function PlaylistPanel({
   const [currentlyPlaying, setCurrentlyPlaying] = useState<{ artist: string; title: string } | null>(null);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
   const [loadingPreview, setLoadingPreview] = useState<string | null>(null);
+  const audioRef = React.useRef<HTMLAudioElement>(null);
 
   const canAdd = useMemo(() => artist.trim() !== "" && title.trim() !== "", [artist, title]);
 
-  // R3.6: Function to fetch preview URL from backend API
+  // R3.6: Function to fetch preview URL and play directly from cover
   const handlePlayTrack = async (trackArtist: string, trackTitle: string) => {
     const trackKey = `${trackArtist}:${trackTitle}`;
     
-    // If already playing this track, stop it
+    // If already playing this track, pause it
     if (currentlyPlaying?.artist === trackArtist && currentlyPlaying?.title === trackTitle) {
+      if (audioRef.current) {
+        audioRef.current.pause();
+      }
       setCurrentlyPlaying(null);
       setPreviewUrl(null);
       return;
@@ -60,10 +63,17 @@ export default function PlaylistPanel({
       if (data.found && data.preview_url) {
         setCurrentlyPlaying({ artist: trackArtist, title: trackTitle });
         setPreviewUrl(data.preview_url);
+        
+        // Play audio directly
+        if (audioRef.current) {
+          audioRef.current.src = data.preview_url;
+          audioRef.current.play().catch(err => {
+            console.error("Playback error:", err);
+            alert("Failed to play audio. Please try again.");
+          });
+        }
       } else {
-        // Preview not available, but still show player with error message
-        setCurrentlyPlaying({ artist: trackArtist, title: trackTitle });
-        setPreviewUrl(null);
+        alert("Preview not available for this track");
       }
     } catch (error) {
       console.error("Error fetching preview URL:", error);
@@ -302,18 +312,15 @@ export default function PlaylistPanel({
           </div>
         )}
 
-        {/* R3.6: Audio Player - Shows when a track is selected */}
-        {currentlyPlaying && (
-          <AudioPlayer
-            previewUrl={previewUrl}
-            trackName={currentlyPlaying.title}
-            artistName={currentlyPlaying.artist}
-            onClose={() => {
-              setCurrentlyPlaying(null);
-              setPreviewUrl(null);
-            }}
-          />
-        )}
+        {/* R3.6: Hidden audio element for playback - plays directly from cover button */}
+        <audio 
+          ref={audioRef} 
+          onEnded={() => {
+            setCurrentlyPlaying(null);
+            setPreviewUrl(null);
+          }}
+          style={{ display: 'none' }}
+        />
       </div>
     </div>
   );
