@@ -19,30 +19,45 @@ def song_exists(artist: str, title: str):
     return track
 
 
-def find_by_title(title: str, limit: int = 10):
+def find_by_title(title: str, limit: int = 100):
     if not title:
         return []
 
     col = db.tracks
 
-    escaped = re.escape(title.strip())
-
-    pattern = rf'\b{escaped}\b'
-
-    regex = re.compile(pattern, re.IGNORECASE)
-    
-    cursor = col.find({"track_name": {"$regex": regex}}).limit(limit)
+    # Direct exact match query
+    cursor = col.find({"track_name": title.strip()}).limit(limit)
 
     return [doc for doc in cursor]
 
 
+
+import re
+
 def most_frequent_artist_in_album(album_name: str):
-    pipeline = [
-        {"$match": {"album_name": album_name}},
-        {"$group": {"_id": "$artist_name", "count": {"$sum": 1}}},
-        {"$sort": {"count": -1}},
-        {"$limit": 1}
+
+    compilation_keywords = [
+        r"best\s+of",
+        r"greatest\s+hits",
+        r"hits\s+of",
+        r"now\s+that('|’)s",
+        r"the\s+very\s+best",
+        r"ultimate\s+collection",
+        r"essentials"
     ]
+
+    # Build a single regex pattern to match any of the keywords, case-insensitive
+    pattern = "|".join(compilation_keywords)
+
+    # MongoDB aggregation pipeline
+    pipeline = [
+        {"$match": {"album_name": {"$regex": pattern, "$options": "i"}}},
+        {"$group": {"_id": "$artist_name", "count": {"$sum": 1}}},        
+        {"$sort": {"count": -1}},                                          
+        {"$limit": 1}                                                      
+    ]
+    
+
     result = list(db.tracks.aggregate(pipeline))
     return result
 

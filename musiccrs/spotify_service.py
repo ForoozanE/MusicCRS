@@ -8,8 +8,10 @@ from typing import Optional, Dict
 # Spotify API Credentials
 # You need to set these environment variables or replace with your actual credentials
 # Get these from: https://developer.spotify.com/dashboard
-SPOTIFY_CLIENT_ID = os.getenv("SPOTIFY_CLIENT_ID", "9e75fac5bea345559fb07008b0b71744")
-SPOTIFY_CLIENT_SECRET = os.getenv("SPOTIFY_CLIENT_SECRET", "d40259a356e44c8c83f71d4f38c5fb83")
+# SPOTIFY_CLIENT_ID = os.getenv("SPOTIFY_CLIENT_ID", "9e75fac5bea345559fb07008b0b71744")
+SPOTIFY_CLIENT_ID = os.getenv("SPOTIFY_CLIENT_ID", "fc1b408ff6014bf8935b13ab958e6c78")
+# SPOTIFY_CLIENT_SECRET = os.getenv("SPOTIFY_CLIENT_SECRET", "d40259a356e44c8c83f71d4f38c5fb83")
+SPOTIFY_CLIENT_SECRET = os.getenv("SPOTIFY_CLIENT_SECRET", "bd4e05a98d04488ba0d222f1190494e5")
 
 
 class SpotifyService:
@@ -67,7 +69,7 @@ class SpotifyService:
             if results and results['tracks']['items']:
                 # Get the first (most relevant) result
                 track = results['tracks']['items'][0]
-                
+               
                 track_info = {
                     'spotify_id': track['id'],
                     'name': track['name'],
@@ -126,20 +128,10 @@ class SpotifyService:
                 'message': 'Track not found on Spotify'
             }
         
-        preview_url = track_info.get('preview_url')
-        
-        # DEMO MODE: If no preview available, use a public domain sample
-        # This ensures the playback feature can always be demonstrated
-        if preview_url is None:
-            # Use a public domain 30-second sample audio (classical music)
-            # This is ONLY for demonstration when Spotify doesn't provide previews
-            preview_url = "https://www.soundhelix.com/examples/mp3/SoundHelix-Song-1.mp3"
-            # Note: In production, you could use your own hosted audio files
-        
         return {
             'found': True,
-            'preview_url': preview_url,
-            'has_preview': True,  # Always true now with demo fallback
+            'preview_url': track_info.get('preview_url'),
+            'has_preview': track_info.get('preview_url') is not None,
             'spotify_url': track_info.get('external_url'),
             'image_url': track_info.get('image_url'),
             'duration_ms': track_info.get('duration_ms')

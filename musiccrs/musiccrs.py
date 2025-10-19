@@ -98,7 +98,9 @@ class MusicCRS(Agent):
             for doc in matches:
                 # keep whatever useful info is present
                 doc["similarity_score"] = self.compute_similarity(doc, playlist)
-            matches.sort(key=lambda x: x["similarity_score"], reverse=True)
+                track_uri = doc.get("_id") or doc.get("track_uri")
+                doc["count"] = check_exist.get_track_playlist_count(track_uri)
+            matches.sort(key=lambda x: (x["count"], x["similarity_score"]), reverse=True)
             
             for doc in matches:
                 candidates.append({
@@ -304,15 +306,21 @@ class MusicCRS(Agent):
             )
         ]
         
-        
+    
     def most_freq_artist_in_album(self, album_name: str):
         result = check_exist.most_frequent_artist_in_album(album_name)
         if result:
             artist, count = result[0]["_id"], result[0]["count"]
-            dialogue_acts = [DialogueAct(intent=_INTENT_ALBUM_QUERY, annotations=[SlotValueAnnotation("album", album_name)])]
-            return f"Artist with most tracks in '{album_name}' is {artist} ({count} tracks).", dialogue_acts
+            dialogue_acts = [
+                DialogueAct(
+                    intent=_INTENT_ALBUM_QUERY,
+                    annotations=[SlotValueAnnotation("album", album_name)]
+                )
+            ]
+            return f"The artist appearing most often in compilation album '{album_name}' is {artist} ({count} tracks).", dialogue_acts
         else:
-            return f"No tracks found for album '{album_name}'.", []
+            return f"'{album_name}' doesn’t appear to be a compilation album or has no tracks.", []
+
 
     # R3.3: Query Functions
 
