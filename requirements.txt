@@ -1,4 +1,12 @@
 dialoguekit==0.1.0
-ollama
 spotipy==2.23.0
 flask-cors==4.0.0
+pymongo>=4.0.0
+transformers>=4.36.0
+torch>=2.0.0
+sentencepiece>=0.1.99
+tf-keras>=2.20.0
+requests>=2.31.0
+ollama
+beautifulsoup4>=4.12.0
+rapidfuzz>=3.6.0

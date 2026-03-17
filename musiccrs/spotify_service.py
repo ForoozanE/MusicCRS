@@ -5,13 +5,9 @@ from spotipy.oauth2 import SpotifyClientCredentials
 import os
 from typing import Optional, Dict
 
-# Spotify API Credentials
-# You need to set these environment variables or replace with your actual credentials
-# Get these from: https://developer.spotify.com/dashboard
-# SPOTIFY_CLIENT_ID = os.getenv("SPOTIFY_CLIENT_ID", "9e75fac5bea345559fb07008b0b71744")
-SPOTIFY_CLIENT_ID = os.getenv("SPOTIFY_CLIENT_ID", "fc1b408ff6014bf8935b13ab958e6c78")
-# SPOTIFY_CLIENT_SECRET = os.getenv("SPOTIFY_CLIENT_SECRET", "d40259a356e44c8c83f71d4f38c5fb83")
-SPOTIFY_CLIENT_SECRET = os.getenv("SPOTIFY_CLIENT_SECRET", "bd4e05a98d04488ba0d222f1190494e5")
+# Spotify API Credentials (must be provided via environment variables)
+SPOTIFY_CLIENT_ID = os.getenv("SPOTIFY_CLIENT_ID", "")
+SPOTIFY_CLIENT_SECRET = os.getenv("SPOTIFY_CLIENT_SECRET", "")
 
 
 class SpotifyService:
@@ -28,6 +24,8 @@ class SpotifyService:
     def __init__(self):
         """Initialize Spotify client with authentication."""
         try:
+            if not SPOTIFY_CLIENT_ID or not SPOTIFY_CLIENT_SECRET:
+                raise RuntimeError("Missing Spotify credentials")
             # Set up client credentials authentication
             client_credentials_manager = SpotifyClientCredentials(
                 client_id=SPOTIFY_CLIENT_ID,

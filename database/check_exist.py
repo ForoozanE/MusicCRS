@@ -1,5 +1,4 @@
 from pymongo import MongoClient
-import re
 
 MONGO_URI = "mongodb://localhost:27017/"
 DB_NAME = "musiccrs"
@@ -9,14 +8,14 @@ def connect_db():
     return client[DB_NAME]
 
 db = connect_db()
-# db.playlists.create_index("tracks.track_uri")
 
 def song_exists(artist: str, title: str):
-    track = db.tracks.find_one({
-        "artist_name": artist, "track_name": title
-    }, collation={"locale": "en", "strength": 2})
-
-    return track
+    if not artist or not title:
+        return None
+    return db.tracks.find_one(
+        {"artist_name": artist.strip(), "track_name": title.strip()},
+        collation={"locale": "en", "strength": 2},
+    )
 
 
 def find_by_title(title: str, limit: int = 100):
@@ -24,15 +23,11 @@ def find_by_title(title: str, limit: int = 100):
         return []
 
     col = db.tracks
-
-    # Direct exact match query
-    cursor = col.find({"track_name": title.strip()}).limit(limit)
-
-    return [doc for doc in cursor]
-
-
-
-import re
+    cursor = col.find(
+        {"track_name": title.strip()},
+        collation={"locale": "en", "strength": 2},
+    ).limit(int(limit))
+    return list(cursor)
 
 def most_frequent_artist_in_album(album_name: str):
 
@@ -111,10 +106,9 @@ def get_most_popular_artist_album(artist):
 
 
 def get_track_playlist_count(track_uri):
-    return db.playlists.count_documents(
-        {"tracks.track_uri": track_uri},
-        hint="tracks.track_uri_1"  # optional: force MongoDB to use the index
-    )
+    if not track_uri:
+        return 0
+    return db.playlists.count_documents({"tracks.track_uri": track_uri})
 
 
 def get_artist_track_count(artist):
